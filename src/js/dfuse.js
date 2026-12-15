@@ -216,7 +216,7 @@ export class DfuseDevice {
         throw new DfuError(`${what} failed (dfuERROR)`);
       }
       if (performance.now() - t0 > timeoutMs) throw new DfuError(`${what} timed out`);
-      await sleep(Math.max(st.pollTimeout, 5));
+      if (st.pollTimeout) await sleep(st.pollTimeout); // no fixed floor: each GETSTATUS is already a USB round trip
     }
   }
 
@@ -246,14 +246,22 @@ export class DfuseDevice {
 
   // Write one contiguous block. Caller must have erased the sectors first.
   async write(address, data, onProgress) {
+    // One set-address, then sequential block numbers: the bootloader writes
+    // block N at pointer + (N-2) * transferSize. Fewer USB round trips than
+    // re-setting the address per chunk, which matters a lot on Android.
+    // Re-anchor every 0x4000 blocks to stay well inside the 16-bit wBlockNum.
     const xfer = this.transferSize;
     let off = 0;
+    let block = 2;
+    let anchor = address;
+    await this.setAddress(anchor);
     while (off < data.length) {
+      if (block >= 0x4000) { anchor = address + off; await this.setAddress(anchor); block = 2; }
       const n = Math.min(xfer, data.length - off);
-      await this.setAddress(address + off);
-      await this._out(REQ.DNLOAD, 2, data.subarray(off, off + n));
+      await this._out(REQ.DNLOAD, block, data.subarray(off, off + n));
       await this._waitDownload(`Write 0x${(address + off).toString(16)}`);
       off += n;
+      block++;
       onProgress?.(n);
     }
   }

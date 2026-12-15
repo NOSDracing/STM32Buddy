@@ -1,4 +1,4 @@
-// app.js — UI controller for STM32 FlashUtil.
+// app.js — UI controller for STM32Buddy.
 import { DfuseDevice, DfuError } from './dfuse.js';
 import { FAMILIES, checkVectorTable, sectorsForRange } from './profiles.js';
 import { loadFirmwareFile, writeIntelHex, imageBounds, mergeChunks, hex32, fmtSize, FLASH_BASE } from './formats.js';
@@ -6,7 +6,7 @@ import { preferredSerialApi, requestSerial, WebSerialTransport, WebUsbCdcTranspo
 import { ApBootloader, padImage } from './apbl.js';
 import { rebootToBootloaderPackets } from './mavlink.js';
 
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -193,7 +193,7 @@ function checkCompat() {
   state.serApi = preferredSerialApi();
   if (!state.serApi) msgs.push('No Web Serial or WebUSB here, so ArduPilot bootloader tools are unavailable.');
   if (msgs.length) { $('compatBanner').hidden = false; $('compatBanner').innerHTML = msgs.map(esc).join('<br>'); }
-  log(`STM32 FlashUtil ${APP_VERSION} — WebUSB ${DfuseDevice.isSupported() ? 'yes' : 'no'}, serial via ${state.serApi || 'none'}`);
+  log(`STM32Buddy ${APP_VERSION} — WebUSB ${DfuseDevice.isSupported() ? 'yes' : 'no'}, serial via ${state.serApi || 'none'}`);
 }
 
 // ================= DFU connection =================
@@ -701,14 +701,14 @@ $('cloneBtn').onclick = () => withBusy('Clone', async () => {
   const secs = ((performance.now() - t0) / 1000).toFixed(1);
   progress.finish(`Read ${fmtSize(total)} in ${secs} s`);
   logOk(`Read complete in ${secs} s — ${name}, ${fmtSize(text.length)} .hex`);
-  await saveFile(name, text, 'text/plain');
+  await saveFile(name, text, 'application/octet-stream', { description: 'Intel HEX', ext: '.hex' });
 });
 
-async function saveFile(name, content, mime) {
+async function saveFile(name, content, mime, picker = { description: 'Text', ext: '.txt' }) {
   const blob = new Blob([content], { type: mime });
   if (window.showSaveFilePicker && !/Android/i.test(navigator.userAgent)) {
     try {
-      const h = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'Intel HEX', accept: { 'text/plain': ['.hex'] } }] });
+      const h = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: picker.description, accept: { 'application/octet-stream': [picker.ext] } }] });
       const w = await h.createWritable();
       await w.write(blob); await w.close();
       logOk(`Saved ${h.name}`);
@@ -767,7 +767,7 @@ $('logCopy').onclick = async () => {
 };
 $('logSave').onclick = () => {
   const d = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
-  saveFile(`flashutil-log-${d}.txt`, logLines.join('\n') + '\n', 'text/plain');
+  saveFile(`stm32buddy-log-${d}.txt`, logLines.join('\n') + '\n', 'text/plain');
 };
 
 // ================= tabs =================

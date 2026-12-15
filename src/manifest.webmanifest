@@ -1,6 +1,6 @@
 {
-  "name": "STM32 FlashUtil",
-  "short_name": "FlashUtil",
+  "name": "STM32Buddy",
+  "short_name": "STM32Buddy",
   "description": "Flash, clone and recover STM32 flight controllers over USB DFU and the ArduPilot bootloader.",
   "start_url": "../index.html",
   "scope": "../",

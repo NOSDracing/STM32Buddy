@@ -1,4 +1,4 @@
-# STM32 FlashUtil
+# STM32Buddy
 
 A browser-based tool for flashing, cloning and recovering STM32 flight controllers.
 Works in Chrome or Edge on Windows, macOS, Linux and Android, and installs as an
@@ -18,7 +18,7 @@ Chips: H743/H753, F405/F407, F722/F732 (primary), plus F411/F446, F745 and F765.
 ## Layout
 
 ```
-stm32flashutil/
+stm32buddy/
 ├── index.html        page
 ├── sw.js             service worker (offline / install). Must stay at the root.
 ├── src/
@@ -41,7 +41,7 @@ USB access requires HTTPS (or `localhost`). Upload the folder to any static host
 (GitHub Pages, an internal web server, S3, etc.). Local testing:
 
 ```
-cd stm32flashutil
+cd stm32buddy
 python3 -m http.server 8000      # then open http://localhost:8000
 ```
 

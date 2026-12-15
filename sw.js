@@ -1,6 +1,6 @@
 // sw.js — offline support. Lives at the root so its scope covers the whole app.
 // Bump VERSION when you deploy changes so installed copies update.
-const VERSION = 'flashutil-v1.0.0';
+const VERSION = 'stm32buddy-v1.1.0';
 const SHELL = [
   './',
   'index.html',
@@ -29,7 +29,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== 'flashutil-firmware').map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== 'stm32buddy-firmware').map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -43,7 +43,7 @@ self.addEventListener('fetch', (e) => {
   if (path.includes('/firmware/')) {
     e.respondWith(
       fetch(req).then((res) => {
-        if (res.ok) { const copy = res.clone(); caches.open('flashutil-firmware').then((c) => c.put(req, copy)); }
+        if (res.ok) { const copy = res.clone(); caches.open('stm32buddy-firmware').then((c) => c.put(req, copy)); }
         return res;
       }).catch(() => caches.match(req).then((r) => r || new Response('offline', { status: 503 })))
     );
