@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0a">
+  <meta name="description" content="Flash, clone and recover STM32 flight controllers over USB DFU and the ArduPilot bootloader.">
+  <title>STM32 FlashUtil</title>
+  <link rel="manifest" href="src/manifest.webmanifest">
+  <link rel="icon" href="src/icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="src/icons/icon-192.png">
+  <link rel="stylesheet" href="src/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="STM32 FlashUtil home">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M6 4h6v3H9v18h3v3H6zM26 4h-6v3h3v18h-3v3h6z" fill="currentColor"/>
+        <path d="M17.5 7 11 18h4.5l-1 7L21 14h-4.5z" fill="currentColor"/>
+      </svg>
+      <span class="brand-word"><span class="red">STM32</span> FLASHUTIL</span>
+    </a>
+    <button id="installBtn" class="btn btn-ghost small" hidden>Install</button>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="eyebrow">Flight controller tooling</p>
+      <h1>Flash. Clone. Recover.</h1>
+      <p class="lede">USB DFU and ArduPilot bootloader flashing for STM32 H743, F405 and F722 boards, right in the browser.</p>
+      <div id="compatBanner" class="banner" hidden></div>
+    </section>
+
+    <!-- Connections -->
+    <section class="connect-grid">
+      <article class="card" id="dfuCard">
+        <div class="card-head">
+          <span class="dot" id="dfuDot"></span>
+          <h2>DFU</h2>
+          <span class="card-sub">STM32 system bootloader</span>
+        </div>
+        <dl class="kv" id="dfuInfo"><div><dt>Status</dt><dd>Not connected</dd></div></dl>
+        <div class="row">
+          <button class="btn" id="dfuConnect">Connect DFU</button>
+          <button class="btn btn-ghost" id="dfuDisconnect" hidden>Disconnect</button>
+        </div>
+      </article>
+
+      <article class="card" id="serCard">
+        <div class="card-head">
+          <span class="dot" id="serDot"></span>
+          <h2>Serial</h2>
+          <span class="card-sub">ArduPilot bootloader / firmware</span>
+        </div>
+        <dl class="kv" id="serInfo"><div><dt>Status</dt><dd>Not connected</dd></div></dl>
+        <div class="row">
+          <button class="btn" id="serConnect">Connect serial</button>
+          <button class="btn btn-ghost" id="serDisconnect" hidden>Disconnect</button>
+        </div>
+      </article>
+    </section>
+
+    <!-- Tabs -->
+    <nav class="tabs" role="tablist">
+      <button class="tab active" role="tab" data-tab="flash" aria-selected="true">Flash</button>
+      <button class="tab" role="tab" data-tab="clone" aria-selected="false">Clone</button>
+      <button class="tab" role="tab" data-tab="recover" aria-selected="false">Recover</button>
+    </nav>
+
+    <!-- FLASH -->
+    <section class="panel" id="tab-flash">
+      <div class="field">
+        <label class="label">Firmware file</label>
+        <div class="row">
+          <label class="btn btn-ghost file-btn">
+            Choose file
+            <input type="file" id="fileInput" accept=".hex,.ihex,.bin,.apj" hidden>
+          </label>
+          <select id="librarySelect" class="select" hidden>
+            <option value="">From firmware library…</option>
+          </select>
+        </div>
+        <p class="hint">.hex and .bin flash over DFU. .apj flashes over the ArduPilot bootloader (serial).</p>
+      </div>
+
+      <div class="field" id="binBaseField" hidden>
+        <label class="label" for="binBase">.bin load address</label>
+        <input id="binBase" class="input mono" value="0x08000000" spellcheck="false">
+        <p class="hint">0x08000000 writes from the start of flash, replacing the bootloader. For ArduPilot firmware-only images use the app start (H743 0x08020000, F405/F722 0x08010000).</p>
+      </div>
+
+      <div id="fileCard" class="filecard" hidden></div>
+
+      <div class="field">
+        <label class="label">Options</label>
+        <div class="opts" id="dfuOpts">
+          <label class="check"><input type="checkbox" id="optVerify" checked><span>Verify after writing</span></label>
+          <label class="check"><input type="checkbox" id="optFullErase"><span>Erase the whole chip first (wipes parameters)</span></label>
+          <label class="check"><input type="checkbox" id="optLeave" checked><span>Start firmware when done</span></label>
+        </div>
+        <div class="opts" id="apjOpts" hidden>
+          <label class="check"><input type="checkbox" id="optApjVerify" checked><span>Verify CRC after writing</span></label>
+          <label class="check"><input type="checkbox" id="optApjBoot" checked><span>Boot firmware when done</span></label>
+          <label class="check danger"><input type="checkbox" id="optForceBoard"><span>Allow board ID mismatch (dangerous)</span></label>
+        </div>
+      </div>
+
+      <button class="btn btn-solid wide" id="flashBtn" disabled>Flash</button>
+    </section>
+
+    <!-- CLONE -->
+    <section class="panel" id="tab-clone" hidden>
+      <p class="panel-lede">Read the flight controller's flash over DFU and save it as an Intel HEX file you can flash to another board of the same type.</p>
+      <div id="cloneRegions" class="regions">
+        <p class="hint">Connect a board in DFU mode to see its flash regions.</p>
+      </div>
+      <div class="field">
+        <label class="check"><input type="checkbox" id="optSkipBlank" checked><span>Leave out blank (0xFF) areas to keep the file small</span></label>
+      </div>
+      <div class="field">
+        <label class="label" for="cloneName">File name</label>
+        <input id="cloneName" class="input" value="" spellcheck="false">
+      </div>
+      <button class="btn btn-solid wide" id="cloneBtn" disabled>Read &amp; save .hex</button>
+      <p class="hint">Restoring a clone: flash the .hex with "Erase the whole chip first" ticked, so no old data is left in areas the clone left blank.</p>
+    </section>
+
+    <!-- RECOVER -->
+    <section class="panel" id="tab-recover" hidden>
+      <article class="subcard">
+        <h3>Stuck in bootloader</h3>
+        <p>Connect to the single port the board shows while stuck (the ArduPilot bootloader port), then send the boot command. The board should drop off USB and come back with its MAVLink port(s).</p>
+        <div class="row wrap">
+          <button class="btn" id="bootBtn" disabled>Send boot (0x30 0x20)</button>
+          <button class="btn btn-ghost" id="identifyBtn" disabled>Identify bootloader</button>
+        </div>
+      </article>
+
+      <article class="subcard">
+        <h3>Running firmware → bootloader</h3>
+        <p>Connect to the MAVLink port of a board running ArduPilot and ask it to reboot into its bootloader (needed before flashing an .apj). Reconnect to the new port afterwards.</p>
+        <button class="btn" id="rebootBlBtn" disabled>Reboot to bootloader</button>
+      </article>
+
+      <article class="subcard">
+        <h3>DFU</h3>
+        <p>To enter DFU, hold the BOOT button (or bridge the boot pads) while plugging in USB. Leaving DFU starts whatever is at the start of flash.</p>
+        <button class="btn" id="leaveDfuBtn" disabled>Leave DFU / run firmware</button>
+        <details class="howto">
+          <summary>Windows: device not listed?</summary>
+          <p>Windows binds the ST driver to DFU devices, and browsers can't use it. Install the WinUSB driver once for “STM32 BOOTLOADER” using Zadig (or ImpulseRC Driver Fixer), then reload this page.</p>
+        </details>
+        <details class="howto">
+          <summary>Android tips</summary>
+          <p>Use Chrome with a USB-C OTG cable or adapter. Accept the USB permission prompt each time the board re-enumerates (bootloader, DFU and firmware count as different devices).</p>
+        </details>
+      </article>
+    </section>
+
+    <!-- Progress -->
+    <section class="progress-wrap" id="progressWrap" hidden>
+      <div class="progress-top"><span id="progressLabel">Working…</span><span id="progressPct">0%</span></div>
+      <div class="progress"><div class="bar" id="progressBar"></div></div>
+    </section>
+
+    <!-- Log -->
+    <section class="log-wrap">
+      <div class="log-head">
+        <span class="label">Log</span>
+        <div class="row tight">
+          <button class="btn btn-ghost small" id="logCopy">Copy</button>
+          <button class="btn btn-ghost small" id="logSave">Save</button>
+          <button class="btn btn-ghost small" id="logClear">Clear</button>
+        </div>
+      </div>
+      <pre class="log" id="log" aria-live="polite"></pre>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>STM32 FlashUtil <span id="appVersion"></span></span>
+    <span class="muted">Runs locally in your browser. Nothing is uploaded.</span>
+  </footer>
+
+  <!-- Modal -->
+  <div class="modal" id="modal" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <button class="modal-x" id="modalX" aria-label="Close">
+        <svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="3"/></svg>
+      </button>
+      <h3 id="modalTitle"></h3>
+      <div id="modalBody"></div>
+      <div class="row end">
+        <button class="btn btn-ghost" id="modalCancel">Cancel</button>
+        <button class="btn btn-solid" id="modalOk">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/js/app.js"></script>
+</body>
+</html>
